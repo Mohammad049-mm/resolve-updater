@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
-    // 1. Downloads-Ordner ermitteln
+    // 1. Prüfen, ob libxcrypt-compat installiert ist (falls nicht, installieren)
+    ensure_package_installed("libxcrypt-compat");
+
+    // 2. Downloads-Ordner ermitteln
     let home = env::var("SUDO_USER")
         .map(|user| format!("/home/{}", user))
         .unwrap_or_else(|_| env::var("HOME").unwrap_or_else(|_| "/root".to_string()));
@@ -13,7 +16,7 @@ fn main() {
 
     println!("Suche nach DaVinci Resolve ZIP in {:?}...", downloads_dir);
 
-    // 2. Neueste DaVinci ZIP-Datei finden
+    // 3. Neueste DaVinci ZIP-Datei finden
     let zip_path = match find_file(&downloads_dir, "DaVinci_Resolve_", ".zip") {
         Some(path) => path,
         None => {
@@ -23,10 +26,10 @@ fn main() {
     };
     println!("Gefunden: {:?}", zip_path);
 
-    // 3. ZIP-Datei entpacken
+    // 4. ZIP-Datei entpacken
     println!("Entpacke ZIP-Datei...");
     let unzip_status = Command::new("unzip")
-        .arg("-o") // Vorhandene Dateien ohne Nachfrage überschreiben
+        .arg("-o")
         .arg(&zip_path)
         .arg("-d")
         .arg(&downloads_dir)
@@ -38,7 +41,7 @@ fn main() {
         return;
     }
 
-    // 4. Entpackte .run-Datei finden & ausführbar machen
+    // 5. Entpackte .run-Datei finden & ausführbar machen
     let run_path = match find_file(&downloads_dir, "DaVinci_Resolve_", ".run") {
         Some(path) => path,
         None => {
@@ -48,10 +51,10 @@ fn main() {
     };
 
     let mut perms = fs::metadata(&run_path).unwrap().permissions();
-    perms.set_mode(0o755); // entspricht chmod +x
+    perms.set_mode(0o755);
     fs::set_permissions(&run_path, perms).expect("Konnte Rechte nicht setzen");
 
-    // 5. Offiziellen Installer ausführen
+    // 6. Offiziellen Installer ausführen
     println!("Starte DaVinci Installer (bitte Anweisungen folgen)...");
     let install_status = Command::new(&run_path)
         .env("SKIP_PACKAGE_CHECK", "1")
@@ -64,11 +67,33 @@ fn main() {
         return;
     }
 
-    // 6. Fedora-Fix anwenden (Bibliotheken verschieben)
+    // 7. Fedora-Fix anwenden (Bibliotheken verschieben)
     println!("Wende Fedora-Bibliotheken-Fix an...");
     apply_fedora_fix();
 
     println!("Fertig! Du kannst DaVinci Resolve jetzt starten.");
+}
+
+fn ensure_package_installed(pkg: &str) {
+    // Schnelle Prüfung über rpm -q (dauert nur Millisekunden)
+    let is_installed = Command::new("rpm")
+        .arg("-q")
+        .arg(pkg)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+
+    if !is_installed {
+        println!("Installiere fehlendes Paket: {}...", pkg);
+        let status = Command::new("dnf")
+            .args(["install", "-y", pkg])
+            .status()
+            .expect("Fehler beim Ausführen von dnf");
+
+        if !status.success() {
+            eprintln!("Warnung: Konnte {} nicht automatisch installieren.", pkg);
+        }
+    }
 }
 
 fn find_file(dir: &Path, prefix: &str, suffix: &str) -> Option<PathBuf> {
@@ -85,10 +110,10 @@ fn find_file(dir: &Path, prefix: &str, suffix: &str) -> Option<PathBuf> {
 
 fn apply_fedora_fix() {
     let libs_dir = Path::new("/opt/resolve/libs");
-    let disabled_dir = libs_dir.join("_disabled");
+    let disabled_dir = libs_dir.join("disabled-libraries");
 
     if let Err(e) = fs::create_dir_all(&disabled_dir) {
-        eprintln!("Fehler beim Erstellen von _disabled: {}", e);
+        eprintln!("Fehler beim Erstellen von disabled-libraries: {}", e);
         return;
     }
 
