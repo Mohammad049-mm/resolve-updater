@@ -16,7 +16,7 @@ Ein kleines CLI-Tool in Rust, das den Update-Prozess von **DaVinci Resolve** unt
 
 ```bash
 # Repository klonen
-git clone https://github.com
+git clone https://github.com/Mohammad049-mm/resolve-updater.git
 cd resolve-updater
 
 # Release-Binary kompilieren
