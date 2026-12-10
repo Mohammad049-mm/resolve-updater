@@ -76,6 +76,11 @@ fn main() {
     println!("Passe Desktop-Datei für NVIDIA PRIME Render Offload an...");
     patch_desktop_file();
 
+    // 9. Temporäre entpackte Dateien wieder aufräumen
+    println!("Räume temporäre Installationsdateien auf...");
+    let _ = fs::remove_file(&run_path);
+    let _ = fs::remove_file(downloads_dir.join("Linux_Installation_Instructions.html"));
+
     println!("Fertig! Du kannst DaVinci Resolve jetzt starten.");
 }
 
