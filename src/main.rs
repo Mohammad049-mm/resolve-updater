@@ -72,6 +72,10 @@ fn main() {
     println!("Wende Fedora-Bibliotheken-Fix an...");
     apply_fedora_fix();
 
+    // 8. Desktop-Starter für NVIDIA GPU & Taskleiste anpassen
+    println!("Passe Desktop-Datei für NVIDIA PRIME Render Offload an...");
+    patch_desktop_file();
+
     println!("Fertig! Du kannst DaVinci Resolve jetzt starten.");
 }
 
@@ -137,5 +141,43 @@ fn apply_fedora_fix() {
                 }
             }
         }
+    }
+}
+
+fn patch_desktop_file() {
+    let desktop_path = Path::new("/usr/share/applications/com.blackmagicdesign.resolve.desktop");
+
+    let content = match fs::read_to_string(desktop_path) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("Konnte .desktop-Datei nicht lesen: {}", e);
+            return;
+        }
+    };
+
+    let target_exec = "Exec=env __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia /opt/resolve/bin/resolve %u";
+    let mut new_lines = Vec::new();
+    let mut has_wm_class = false;
+
+    for line in content.lines() {
+        if line.starts_with("Exec=") {
+            new_lines.push(target_exec.to_string());
+        } else if line.starts_with("StartupWMClass=") {
+            new_lines.push("StartupWMClass=resolve".to_string());
+            has_wm_class = true;
+        } else {
+            new_lines.push(line.to_string());
+        }
+    }
+
+    if !has_wm_class {
+        new_lines.push("StartupWMClass=resolve".to_string());
+    }
+
+    let updated_content = format!("{}\n", new_lines.join("\n"));
+    if let Err(e) = fs::write(desktop_path, updated_content) {
+        eprintln!("Fehler beim Schreiben der .desktop-Datei: {}", e);
+    } else {
+        println!("Desktop-Datei erfolgreich für NVIDIA GPU aktualisiert!");
     }
 }
