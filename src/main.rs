@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
-    // 1. Prüfen, ob libxcrypt-compat installiert ist (falls nicht, installieren)
+    // 1. Benötigte Fedora-Pakete prüfen & ggf. installieren
     ensure_package_installed("libxcrypt-compat");
+    ensure_package_installed("fuse-libs");
 
     // 2. Downloads-Ordner ermitteln
     let home = env::var("SUDO_USER")
@@ -75,7 +76,6 @@ fn main() {
 }
 
 fn ensure_package_installed(pkg: &str) {
-    // Schnelle Prüfung über rpm -q (dauert nur Millisekunden)
     let is_installed = Command::new("rpm")
         .arg("-q")
         .arg(pkg)
